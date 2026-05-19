@@ -1,0 +1,73 @@
+version: '3.9'
+
+services:
+
+  # PostgreSQL
+  postgres_new:
+    image: postgres:15
+    container_name: evolution_postgres_new
+    restart: always
+    environment:
+      POSTGRES_DB: evolution_test
+      POSTGRES_USER: evolution_test
+      POSTGRES_PASSWORD: evolution_test_password
+    volumes:
+      - evo2_pg_data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    networks:
+      - evolution_network
+
+  # Redis
+  redis_new:
+    image: redis:7-alpine
+    container_name: evolution_redis_new
+    restart: always
+    command: ["redis-server", "--save", "60", "1"]
+    volumes:
+      - evo2_redis_data:/data
+    ports:
+      - "6380:6379"
+    networks:
+      - evolution_network
+
+  # Evolution API
+  evolution_api_new:
+    image: local/evolution-api:latest
+    container_name: evolution_api_new
+    restart: always
+    ports:
+      - "8081:8080"
+    depends_on:
+      - postgres_new
+      - redis_new
+    env_file:
+      - .env
+    volumes:
+      - evo2_instances:/evolution/instances
+    networks:
+      - evolution_network
+    environment:
+      - CORS_ORIGIN=*
+
+  # Frontend
+  frontend:
+    build:
+      context: ./Frontend
+    container_name: evolution_frontend
+    restart: always
+    ports:
+      - "5173:5173"
+    depends_on:
+      - evolution_api_new
+    networks:
+      - evolution_network
+
+volumes:
+  evo2_pg_data:
+  evo2_redis_data:
+  evo2_instances:
+
+networks:
+  evolution_network:
+    driver: bridge
